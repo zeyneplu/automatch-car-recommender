@@ -8,3 +8,12 @@ Car recommendation system for Honda inventory using weighted matching and full-s
 - `frontend/` – user interface
 - `Inventory/` – vehicle dataset files
 - `scrape_honda.py` – data scraping script
+
+## Tests
+```
+pip install -r requirements-dev.txt
+python -m pytest
+```
+The tests cover the scoring function in `backend/automatch_engine.py`.
+
+A test gate for Claude Code sessions is included: `.claude/settings.json` registers a Stop hook that runs `.claude/hooks/run-tests.sh`, so an agent turn cannot end while the tests are failing. You can run the script by hand too; it exits 0 when the suite passes and 2 (with the failing output) when it does not.

@@ -41,6 +41,7 @@ Bugs and gaps (file:line refer to the code before any fixes):
 ## Steps
 
 - [x] **1. Dependencies + test scaffold.** `requirements.txt`, `requirements-dev.txt`, `pytest.ini`, and characterization tests that pin current `calculate_score` behaviour (unit cases + the real inventory). No behaviour changes.
+- [x] **1a. Test gate (added at the coordinator's request).** `.claude/settings.json` registers a Claude Code Stop hook that runs `.claude/hooks/run-tests.sh`: pytest must pass before an agent turn can end (exit 2 + failing output on failure; exits 0 immediately when `stop_hook_active` is true so it cannot loop).
 - [ ] **2. Make data loading location-independent.** Engine loads `honda_data.xlsx` relative to its own file; fix the f-string. Test: `load_and_clean_data()` works from the repo root and adds `Year` / `Model_Name`.
 - [ ] **3. Clean data on load.** Strip whitespace in text columns, validate `REQUIRED_COLUMNS`. Test: the `"No "` Odyssey row now takes the winter penalty; missing column gives a clear error.
 - [ ] **4. One shared `recommend(df, prefs, top_n)` function** in the engine (score → filter → sort), normalising priority case. CLI uses it. Tests for ordering, empty result, case-insensitivity.
@@ -60,6 +61,7 @@ Bugs and gaps (file:line refer to the code before any fixes):
 - **`pytest.ini` sets `pythonpath = .`** so tests import `backend.automatch_engine` from the repo root without packaging changes.
 - **Scraper not run** (instruction: do not hit the live site). It is left as is.
 - **No scikit-learn code is added without the owner's approval**; step 11 produces a proposal and an isolated experiment only.
+- **Test gate skips rather than blocks when pytest is not installed** (prints a warning, exits 0), so a fresh container without dependencies is not trapped. It prefers `.venv/bin/python`, runs `pytest -q -x` under a 100 s limit (hook timeout 120 s). It gates the Python tests only; the frontend build is left to CI (step 10).
 - Virtualenvs, `node_modules/`, `dist/` and pytest caches are never committed (`.gitignore` extended with `.venv/` and `.pytest_cache/`).
 
 ## Needs from owner
