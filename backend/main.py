@@ -1,9 +1,10 @@
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
-import pandas as pd
-import os
-import automatch_engine as engine  # Importing your original script!
+try:  # run from the repo root (tests, `uvicorn backend.main:app`)
+    from backend import automatch_engine as engine
+except ImportError:  # run from inside backend/ (`uvicorn main:app`)
+    import automatch_engine as engine
 
 app = FastAPI()
 
@@ -34,52 +35,33 @@ def assign_assets(row):
 
 # --- API ENDPOINTS ---
 
+def load_inventory():
+    """Loads and cleans the Excel data through the engine, or fails with a 500."""
+    df = engine.load_and_clean_data(engine.DATA_FILE)
+    if df is None:
+        raise HTTPException(status_code=500, detail="Inventory data could not be loaded (see server log)")
+    return df
+
 @app.get("/inventory")
 def get_inventory():
-    """Sends your raw Excel data to React"""
-    # Force Python to look in the CURRENT folder for the Excel file
-    current_dir = os.path.dirname(os.path.abspath(__file__))
-    file_path = os.path.join(current_dir, "honda_data.xlsx")
-    
-    if not os.path.exists(file_path):
-        raise HTTPException(status_code=500, detail="honda_data.xlsx not found in backend folder")
+    """Sends the cleaned Excel data to React"""
+    df = load_inventory()
 
-    # Use your engine's loading logic if you want, or plain pandas here
-    df = pd.read_excel(file_path)
-    df = df.fillna("No") # Prevent crashes
-    
     # Add the 'img' column so React can show pictures
     df['img'] = df.apply(assign_assets, axis=1)
-    
+
     return df.to_dict(orient="records")
 
 @app.post("/match")
 def match_car(prefs: UserPreferences):
     """The Brain: Receives React input -> Runs YOUR Engine -> Returns Winners"""
-    
-    # 1. Load Data
-    current_dir = os.path.dirname(os.path.abspath(__file__))
-    file_path = os.path.join(current_dir, "honda_data.xlsx")
-    df = pd.read_excel(file_path)
-    df = df.fillna("No")
-    
-    # 2. Convert React Data to Python Dictionary
+    df = load_inventory()
+
     # React sends: { budget: 40000, min_seats: 5, priorities: ['safety'] }
-    user_dict = {
-        "budget": prefs.budget,
-        "min_seats": prefs.min_seats,
-        "priorities": prefs.priorities
-    }
-    
-    # 3. RUN YOUR ALGORITHM
-    # We use your exact function: calculate_score(row, user_prefs)
-    df['Match_Score'] = df.apply(lambda row: engine.calculate_score(row, user_dict), axis=1)
-    
-    # 4. Sort and Filter
-    results = df[df['Match_Score'] > -100].sort_values(by='Match_Score', ascending=False)
-    
-    # 5. Add Images for the UI
-    results['img'] = results.apply(assign_assets, axis=1)
-    
-    # 6. Return Top 3
-    return results.head(3).to_dict(orient="records")
+    # recommend() scores, filters, sorts and keeps the top 3
+    results = engine.recommend(df, prefs.model_dump(), top_n=3)
+
+    # Add Images for the UI
+    results['img'] = [assign_assets(car) for _, car in results.iterrows()]
+
+    return results.to_dict(orient="records")
