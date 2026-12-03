@@ -10,14 +10,24 @@ DATA_FILE = Path(__file__).resolve().parent / 'honda_data.xlsx'
 REQUIRED_COLUMNS = [ 'Model', 'Trim' ,'Price', 'Type','MPG','HP', 'Seats', 'Screen','AppleCP',
 'Sound', 'Material', 'BlindSpot', 'HeatedSeats', 'Sunroof', 'AWD', 'ParkingSensors', 'RemoteStart']
 
-def load_and_clean_data():
+def load_and_clean_data(path=DATA_FILE):
     #reads the excel file and performs data engineering to clean it up
     print("Loading the Honda Dataset...")
     try:
-        df = pd.read_excel(DATA_FILE)
+        df = pd.read_excel(path)
+
+        #stop early with a clear message if a column the logic needs is missing
+        missing = [col for col in REQUIRED_COLUMNS if col not in df.columns]
+        if missing:
+            print(f"Error: '{path}' is missing required columns: {', '.join(missing)}")
+            return None
 
         #fill empty cells with no to prevent crashes in the logic
         df = df.fillna("No")
+
+        #strip stray spaces from text cells, e.g. "No " would not match "No"
+        for col in df.select_dtypes(include=["object", "string"]).columns:
+            df[col] = df[col].str.strip()
 
         #extract year bc model starts with year 
         if 'Year' not in df.columns: 
@@ -34,7 +44,7 @@ def load_and_clean_data():
         return df
     
     except FileNotFoundError:
-        print(f"Error: couldn't find '{DATA_FILE}'")
+        print(f"Error: couldn't find '{path}'")
         return None
     except Exception as e:
         print(f"Critical data error: {e}"  )
