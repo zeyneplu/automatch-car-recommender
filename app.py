@@ -16,10 +16,14 @@ st.set_page_config(
 # --- 2. ASSET LOADER ---
 # Option: Use the downloaded file if you have it, otherwise fallback to URL
 def load_lottie_url(url):
-    r = requests.get(url)
-    if r.status_code != 200:
+    # animations are decoration only: with no internet (or a slow server) skip them
+    try:
+        r = requests.get(url, timeout=5)
+        if r.status_code != 200:
+            return None
+        return r.json()
+    except (requests.RequestException, ValueError):
         return None
-    return r.json()
 
 # Using a KNOWN Transparent Animation (Modern Car Scan)
 lottie_hero = load_lottie_url("https://lottie.host/9338006e-8263-4796-a979-9942a17db91f/Qf9XW5yq2P.json")
@@ -97,6 +101,8 @@ def set_phase(phase_name):
     st.session_state.current_phase = phase_name
     st.rerun()
 
+DATA_ERROR = "Inventory data could not be loaded. Check that backend/honda_data.xlsx exists and has the expected columns."
+
 # --- 5. HEADER (Minimalist) ---
 col1, col2 = st.columns([1, 5])
 with col1:
@@ -133,7 +139,9 @@ if st.session_state.current_phase == 'landing':
 
     # PROFESSIONAL INVENTORY SPOTLIGHT
     df = engine.load_and_clean_data()
-    if df is not None:
+    if df is None:
+        st.error(DATA_ERROR)
+    else:
         st.markdown("<br><br><br>", unsafe_allow_html=True)
         st.markdown("### CURRENT MARKET LEADERS")
         
@@ -176,7 +184,10 @@ if st.session_state.current_phase == 'landing':
 # ==========================================
 elif st.session_state.current_phase == 'quiz':
     df = engine.load_and_clean_data()
-    
+    if df is None:
+        st.error(DATA_ERROR)
+        st.stop()
+
     if 'temp_prefs' not in st.session_state:
         st.session_state.temp_prefs = {"budget": 40000, "priorities": ["safety"]}
 
@@ -247,9 +258,11 @@ elif st.session_state.current_phase == 'gallery':
     st.markdown("---")
     
     df = engine.load_and_clean_data()
+    if df is None:
+        st.error(DATA_ERROR)
+        st.stop()
     prefs = st.session_state.user_prefs
-    df['Match_Score'] = df.apply(lambda row: engine.calculate_score(row, prefs), axis=1)
-    results = df[df['Match_Score'] > -100].sort_values(by='Match_Score', ascending=False).head(3)
+    results = engine.recommend(df, prefs, top_n=3)
     
     if results.empty:
         st.error("No matches found.")

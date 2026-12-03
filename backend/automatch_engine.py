@@ -10,8 +10,10 @@ DATA_FILE = Path(__file__).resolve().parent / 'honda_data.xlsx'
 REQUIRED_COLUMNS = [ 'Model', 'Trim' ,'Price', 'Type','MPG','HP', 'Seats', 'Screen','AppleCP',
 'Sound', 'Material', 'BlindSpot', 'HeatedSeats', 'Sunroof', 'AWD', 'ParkingSensors', 'RemoteStart']
 
-def load_and_clean_data(path=DATA_FILE):
+def load_and_clean_data(path=None):
     #reads the excel file and performs data engineering to clean it up
+    #(DATA_FILE is looked up at call time, so it can be pointed elsewhere)
+    path = DATA_FILE if path is None else path
     print("Loading the Honda Dataset...")
     try:
         df = pd.read_excel(path)
