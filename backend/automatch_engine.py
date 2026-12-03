@@ -1,5 +1,9 @@
 import pandas as pd
 import time
+from pathlib import Path
+
+# the inventory file lives next to this script, wherever it is run from
+DATA_FILE = Path(__file__).resolve().parent / 'honda_data.xlsx'
 
 # configurations
 # we define the columns we expect to use in our logic
@@ -10,7 +14,7 @@ def load_and_clean_data():
     #reads the excel file and performs data engineering to clean it up
     print("Loading the Honda Dataset...")
     try:
-        df = pd.read_excel('honda_data.xlsx')
+        df = pd.read_excel(DATA_FILE)
 
         #fill empty cells with no to prevent crashes in the logic
         df = df.fillna("No")
@@ -25,12 +29,12 @@ def load_and_clean_data():
         print("Standardizing model names...")
         df['Model_Name'] = df['Model'].astype(str).str.split().str[1]
 
-        print("Data cleaned. Loaded {len(df)} cars")
+        print(f"Data cleaned. Loaded {len(df)} cars")
 
         return df
     
     except FileNotFoundError:
-        print("Error: couldn't find 'honda_data.xlsx'")
+        print(f"Error: couldn't find '{DATA_FILE}'")
         return None
     except Exception as e:
         print(f"Critical data error: {e}"  )
