@@ -139,6 +139,20 @@ def calculate_score(row, user_prefs):
     return score
 
 
+def recommend(df, user_prefs, top_n=3):
+    #score every car, drop the disqualified ones, best first
+    #priority tags are matched case-insensitively ("Safety" == "safety")
+    prefs = dict(user_prefs)
+    prefs['priorities'] = [str(p).strip().lower() for p in user_prefs.get('priorities', [])]
+
+    scored = df.copy()
+    scored['Match_Score'] = scored.apply(lambda row: calculate_score(row, prefs), axis=1)
+    scored = scored[scored['Match_Score'] > -100]
+    #stable sort so equal scores keep inventory order
+    scored = scored.sort_values(by='Match_Score', ascending=False, kind='stable')
+    return scored.head(top_n)
+
+
 def run_engine():
     #ETL pipeline (extract, transform, load)
     df = load_and_clean_data()
@@ -150,12 +164,8 @@ def run_engine():
     print(f"Running algorithm on {len(df) } vehicles...")
     time.sleep(1)
 
-    # processing (apply logic)
-    df['Match_Score'] = df.apply(lambda row: calculate_score(row, user), axis=1)
-
-    #sorting and filtering
-    valid_results = df[df['Match_Score'] > -100].copy()
-    valid_results = valid_results.sort_values(by= 'Match_Score', ascending=False)
+    # processing (score, filter and sort)
+    valid_results = recommend(df, user, top_n=3)
 
     #output results 
     print("\n" + "="*60)
@@ -165,7 +175,7 @@ def run_engine():
     else:
         print(f"TOP 3 RECOMMENDATIONS FOR {user['priorities']}\n")
 
-        for i, (index, car) in enumerate (valid_results.head(3).iterrows()):
+        for i, (index, car) in enumerate (valid_results.iterrows()):
             print(f" #{i+1}: {car['Year']} Honda {car['Model_Name']} {car['Trim']}")
 
             print(f" Prince: ${car['Price']:,} | Score: {int(car['Match_Score'])}")
