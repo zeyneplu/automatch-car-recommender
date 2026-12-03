@@ -1,16 +1,47 @@
-# React + Vite
+# AutoMatch React frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+A React + Vite + Tailwind single-page UI for the recommender. It talks to the FastAPI backend in `../backend`:
 
-Currently, two official plugins are available:
+- `GET /inventory` on load
+- `POST /match` with `{ budget, min_seats, priorities }` when you run the quiz; it shows the top 3 cars with their score (points) and the reasons from the backend.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) (or [oxc](https://oxc.rs) when used in [rolldown-vite](https://vite.dev/guide/rolldown)) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+## Run it
 
-## React Compiler
+Start the backend first (from the repository root, with the Python requirements installed):
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+```bash
+uvicorn backend.main:app --port 8000
+```
 
-## Expanding the ESLint configuration
+Then the frontend:
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+```bash
+cd frontend
+npm ci
+npm run dev          # http://localhost:5173
+```
+
+The backend only accepts browser requests from `http://localhost:5173` (CORS), so keep the dev server on that port.
+
+### Pointing at a different backend
+
+The API address defaults to `http://localhost:8000`. Set `VITE_API_URL` to change it; it is read when the dev server starts or when you build:
+
+```bash
+VITE_API_URL=http://localhost:9000 npm run dev
+VITE_API_URL=https://api.example.com npm run build
+```
+
+## Checks
+
+```bash
+npm run lint         # ESLint
+npm test             # unit tests (Node's built-in test runner, no extra packages)
+npm run build        # production build into dist/
+```
+
+`npm run test:e2e` drives the app in a real browser with Playwright. It needs both servers running (as above) and Playwright installed (`npm i -D playwright && npx playwright install chromium`; it is not a project dependency). Without Playwright the e2e tests are skipped. Set `E2E_URL` if the frontend is not on `http://localhost:5173`.
+
+## Car images
+
+The repository contains no car photos yet. The backend suggests paths such as `/cars/accord.png`; when an image is missing, the card shows `public/cars/placeholder.svg` instead. Put real images in `public/cars/` with those names to use them.

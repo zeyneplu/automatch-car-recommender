@@ -7,7 +7,9 @@
     "dev": "vite",
     "build": "vite build",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "node --test \"src/**/*.test.js\"",
+    "test:e2e": "node --test \"e2e/**/*.test.mjs\""
   },
   "dependencies": {
     "@tailwindcss/postcss": "^4.1.18",

@@ -1,11 +1,15 @@
 import { useState, useEffect } from 'react';
 import { ChevronRight, Play, RotateCw, Shield, Zap, Gauge, ArrowRight, Check, Activity, Search, RefreshCcw } from 'lucide-react';
+import { API_BASE, showFallbackImage } from './api.js';
 
 export default function App() {
   const [phase, setPhase] = useState('landing'); // landing | quiz | results | vdp
   const [inventory, setInventory] = useState([]);
   const [selectedCar, setSelectedCar] = useState(null);
   const [loading, setLoading] = useState(false);
+  // quiz step lives here, not in QuizPage: QuizPage is re-created on every App render,
+  // so state kept inside it was reset whenever a preference changed
+  const [step, setStep] = useState(1);
 
   const [preferences, setPreferences] = useState({
     budget: 60000,
@@ -14,7 +18,7 @@ export default function App() {
   });
 
   useEffect(() => {
-    fetch('http://localhost:8000/inventory')
+    fetch(`${API_BASE}/inventory`)
       .then(res => res.json())
       .then(data => setInventory(data))
       .catch(err => console.error("API Error:", err));
@@ -29,7 +33,7 @@ export default function App() {
         <div className="w-10 h-10 bg-gradient-accent rounded-lg flex items-center justify-center group-hover:rotate-12 transition-transform duration-500 shadow-[0_0_20px_rgba(255,31,31,0.3)]">
            <span className="text-white text-sm font-bold tracking-tighter">LR</span>
         </div>
-        <span className="font-outfit text-xl tracking-tight">LUTE RILEY <span className="text-white/40 font-light">AI</span></span>
+        <span className="font-outfit text-xl tracking-tight">LUTE RILEY</span>
       </div>
       
       <div className="hidden md:flex gap-12 text-[11px] font-bold tracking-[0.2em] text-white/50">
@@ -87,7 +91,7 @@ export default function App() {
             </h1>
             
             <p className="text-lg md:text-xl text-white/50 mb-12 max-w-lg font-light leading-relaxed">
-              Bypass the showroom. Our proprietary AI analyzes millions of data points to seamlessly construct the optimal automotive match for your lifestyle.
+              Bypass the showroom. Tell us your budget, seating and priorities, and the matcher scores every Honda trim in the inventory to find your best fit.
             </p>
             
             <div className="flex flex-wrap gap-5">
@@ -95,7 +99,7 @@ export default function App() {
                 onClick={() => setPhase('quiz')} 
                 className="bg-white text-black px-10 py-4 rounded-full font-bold tracking-widest text-[12px] hover:scale-105 hover:shadow-[0_0_40px_rgba(255,255,255,0.2)] transition-all duration-500 flex items-center gap-3 group"
               >
-                INITIALIZE AI <ArrowRight size={16} className="group-hover:translate-x-1.5 transition-transform duration-300" />
+                START MATCHING <ArrowRight size={16} className="group-hover:translate-x-1.5 transition-transform duration-300" />
               </button>
               <button className="glass border border-white/10 text-white px-10 py-4 rounded-full font-bold tracking-widest text-[12px] hover:bg-white/5 transition-all duration-300 flex items-center gap-3 group">
                 <Play size={16} className="fill-white group-hover:scale-110 transition-transform" /> THE SYSTEM
@@ -115,20 +119,6 @@ export default function App() {
                  <div className="absolute inset-0 bg-gradient-to-t from-black via-transparent to-transparent opacity-80 rounded-2xl mt-2"></div>
                </div>
                
-               {/* Glass UI Overlays */}
-               <div className="absolute top-12 -left-16 glass-card px-6 py-4 rounded-2xl z-20 animate-fade-in-up delay-200">
-                  <div className="text-[10px] text-white/50 tracking-widest mb-1 font-bold">MATCH ACCURACY</div>
-                  <div className="text-3xl font-black text-white flex items-center gap-3 font-outfit">
-                    99.8% <Check size={20} className="text-green-400" />
-                  </div>
-               </div>
-               <div className="absolute bottom-16 -right-12 glass-card px-6 py-4 rounded-2xl z-20 animate-fade-in-up delay-400">
-                  <div className="text-[10px] text-white/50 tracking-widest mb-1 font-bold">ANALYZING</div>
-                  <div className="flex items-center gap-3">
-                    <Activity size={20} className="text-red-500 animate-pulse" />
-                    <span className="text-2xl font-black text-white font-outfit">LIVE DATA</span>
-                  </div>
-               </div>
              </div>
           </div>
         </div>
@@ -137,8 +127,6 @@ export default function App() {
   );
 
   const QuizPage = () => {
-    const [step, setStep] = useState(1);
-
     const togglePriority = (tag) => {
       setPreferences(prev => {
         const current = prev.priorities || [];
@@ -152,19 +140,18 @@ export default function App() {
     const finishQuiz = async () => {
       setLoading(true);
       try {
-        const res = await fetch('http://localhost:8000/match', {
+        const res = await fetch(`${API_BASE}/match`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(preferences)
         });
         const data = await res.json();
         setInventory(data);
-        setTimeout(() => setPhase('results'), 1500); // Artificial delay to show sick loading screen
+        setTimeout(() => { setLoading(false); setPhase('results'); }, 1500); // short delay to show the loading screen
       } catch (error) {
         console.error("Backend error:", error);
+        setLoading(false);
         alert("System offline. Please check connection.");
-      } finally {
-        if(inventory.length === 0) setLoading(false); // only stop if failed, else results page resets
       }
     };
 
@@ -177,8 +164,8 @@ export default function App() {
             <div className="absolute inset-2 rounded-full border-r border-white/30 animate-spin" style={{ animationDuration: '1.5s', animationDirection: 'reverse' }}></div>
             <Search size={32} className="text-white/80" />
           </div>
-          <h2 className="text-3xl font-outfit font-black tracking-widest mb-2 text-gradient">QUANTUM MATCHING</h2>
-          <p className="text-white/40 tracking-[0.2em] text-xs font-bold uppercase animate-pulse">Cross-referencing global inventory...</p>
+          <h2 className="text-3xl font-outfit font-black tracking-widest mb-2 text-gradient">FINDING MATCHES</h2>
+          <p className="text-white/40 tracking-[0.2em] text-xs font-bold uppercase animate-pulse">Scoring every trim against your preferences...</p>
         </div>
       </div>
     );
@@ -356,7 +343,7 @@ export default function App() {
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
               {inventory.map((car, index) => (
-                <div key={index} className="group glass-card rounded-3xl overflow-hidden animate-fade-in-up" style={{animationDelay: `${index * 150}ms`}}>
+                <div key={index} data-testid="match-card" className="group glass-card rounded-3xl overflow-hidden animate-fade-in-up" style={{animationDelay: `${index * 150}ms`}}>
                   
                    {/* Card Header */}
                    <div className="p-6 pb-0 flex justify-between items-start relative z-10">
@@ -367,6 +354,7 @@ export default function App() {
                       </div>
                       <div className="text-right">
                         <div className="text-xl font-bold font-outfit text-white">${car.Price?.toLocaleString() || "TBD"}</div>
+                        {car.Match_Score !== undefined && <div className="text-xs font-bold text-red-400 mt-1">{car.Match_Score} pts</div>}
                       </div>
                    </div>
 
@@ -374,7 +362,7 @@ export default function App() {
                    <div className="relative h-56 mt-4 w-full flex items-center justify-center p-6 group-hover:scale-105 transition-transform duration-700">
                      {/* Glossy floor effect */}
                      <div className="absolute bottom-4 w-3/4 h-4 bg-white/10 blur-xl rounded-full"></div>
-                     <img src={car.img || "https://images.unsplash.com/photo-1609521263047-f8f205293f24?q=80&w=2000&auto=format&fit=crop"} alt={car.Model} className="w-full h-full object-contain drop-shadow-2xl z-10" />
+                     <img src={car.img || "https://images.unsplash.com/photo-1609521263047-f8f205293f24?q=80&w=2000&auto=format&fit=crop"} alt={car.Model} onError={showFallbackImage} className="w-full h-full object-contain drop-shadow-2xl z-10" />
                    </div>
                    
                    {/* Specs Footer */}
@@ -394,6 +382,14 @@ export default function App() {
                         </div>
                      </div>
                      
+                     {car.Reasons?.length > 0 && (
+                       <ul className="mb-6 space-y-1 text-sm text-white/70">
+                         {car.Reasons.map((reason) => (
+                           <li key={reason} className="flex items-center gap-2"><Check size={14} className="text-green-400 shrink-0" />{reason}</li>
+                         ))}
+                       </ul>
+                     )}
+
                      <button 
                        onClick={() => { setSelectedCar(car); setPhase('vdp'); }}
                        className="w-full py-4 bg-white text-black text-xs font-black tracking-[0.2em] uppercase rounded-xl hover:bg-gray-200 transition-colors flex justify-center items-center gap-2 group/btn"
@@ -434,6 +430,7 @@ export default function App() {
               <div className="relative z-10 w-full max-w-4xl h-[50vh] flex flex-col items-center justify-center">
                 <img 
                   src={selectedCar.img || "https://images.unsplash.com/photo-1609521263047-f8f205293f24"} 
+                  onError={showFallbackImage}
                   className={`w-full h-full object-contain drop-shadow-[0_20px_50px_rgba(0,0,0,0.5)] transition-all duration-[2000ms] ${isRotating ? 'scale-110 -rotate-3' : 'scale-100'}`} 
                   alt="Vehicle"
                 />
@@ -508,7 +505,7 @@ export default function App() {
       <Navbar />
       <main className="transition-opacity duration-500">
         {phase === 'landing' && <LandingPage />}
-        {phase === 'quiz' && <QuizPage />}
+        {phase === 'quiz' && QuizPage()}
         {phase === 'results' && <ResultsPage />}
         {phase === 'vdp' && <VDPPage />}
       </main>

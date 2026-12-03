@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 200" role="img" aria-label="Car image not available">
+  <g fill="none" stroke="#9ca3af" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M40 135 L60 95 Q70 80 90 78 L150 74 Q175 50 210 48 L260 48 Q290 50 310 75 L345 85 Q362 90 362 110 L362 135"/>
+    <path d="M40 135 L80 135 M140 135 L270 135 M330 135 L362 135"/>
+    <circle cx="110" cy="138" r="26"/>
+    <circle cx="300" cy="138" r="26"/>
+    <path d="M165 76 L190 56 L225 56 L225 76 Z M240 56 L262 56 Q285 60 296 76 L240 76 Z"/>
+  </g>
+  <text x="200" y="190" text-anchor="middle" font-family="sans-serif" font-size="16" fill="#9ca3af">Photo not available</text>
+</svg>
