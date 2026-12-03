@@ -1,0 +1,81 @@
+# AutoMatch improvement plan
+
+Working branch: `build`. One step per turn; each step ends with something run and verified.
+
+## What the project is today
+
+A preference-based Honda recommender with three front ends over one scoring function:
+
+| Piece | What it does |
+|---|---|
+| `backend/automatch_engine.py` | The recommendation logic: `calculate_score(row, prefs)` (hand-written weighted rules: budget, seats, and five priority tags `safety / winter / tech / music / speed`), plus a terminal (CLI) quiz. |
+| `backend/main.py` | FastAPI app: `GET /inventory`, `POST /match` (top 3 by score). |
+| `app.py` | Streamlit UI (landing → quiz → top-3 gallery) calling the engine directly. |
+| `frontend/` | React + Vite + Tailwind UI calling the FastAPI backend on `localhost:8000`. |
+| `backend/honda_data.xlsx`, `Inventory/honda_data.xlsx` | 32 Honda trims × 17 columns. Same cell contents in both files. |
+| `scrape_honda.py` | Dealer-site scraper (not run; see below). |
+
+## Findings from the first read and run (Python 3.13, Node 22)
+
+What works:
+- `cd backend && uvicorn main:app` — both endpoints return sensible results.
+- `cd frontend && npm ci && npm run build && npm run lint` — builds and lints clean.
+- `calculate_score` itself is deterministic and testable.
+
+Bugs and gaps (file:line refer to the code before any fixes):
+1. **No dependency list.** No `requirements.txt`; a clean checkout cannot be installed without guessing. *(fixed in step 1)*
+2. **Engine cannot find its data unless run from `backend/`.** `automatch_engine.py:13` reads `'honda_data.xlsx'` relative to the current directory. `streamlit run app.py` from the repo root therefore gets `None`: the landing page silently drops the inventory spotlight and the quiz page crashes at `app.py:220` (`None[...]`).
+3. **Streamlit app crashes with no internet.** `app.py:18-26` downloads two Lottie animations at import time with no timeout or error handling; any network failure is an unhandled exception before the page renders. (Observed here: `ProxyError` → blank app.)
+4. **`backend/main.py` only imports from inside `backend/`** (`import automatch_engine`), and repeats the load/score/sort logic instead of sharing it with the engine. `/match` results lack the `Year` / `Model_Name` fields the engine adds.
+5. **Dirty data.** Row 26 (Odyssey Sport-L) has `AWD = "No "` with a trailing space, so it dodges the −20 "no AWD" winter penalty and outranks otherwise identical cars. Several `Model` values also have trailing spaces. No whitespace normalisation on load.
+6. **Priorities are case-sensitive in the API** (`"Safety"` is silently ignored); unknown tags are silently ignored too.
+7. **Missing f-string** at `automatch_engine.py:28` prints the literal text `{len(df)}`. Typos in CLI output ("Prince", "seaets").
+8. **Score shown as a percentage.** `app.py:267` renders the raw score as "NN% MATCH", but the score is an unbounded point total (can exceed 100 or go negative).
+9. **Car images do not exist.** `main.py` returns paths like `/cars/accord.png`; `frontend/public/` contains only `vite.svg`, so every card shows a broken image (the Unsplash fallback never triggers because `img` is always set).
+10. **Frontend hard-codes `http://localhost:8000`** and `frontend/README.md` is the untouched Vite template.
+11. **UI copy overstates the project**: "AI-driven configurator", "30+ vehicle attributes", "specific VIN", "live inventory" (`app.py:121`, `app.py:246`). The data has 17 columns, no VINs, and is a static spreadsheet.
+12. **scikit-learn is not used anywhere** — no import, no dependency. The "ML" in the resume line is currently hand-tuned rule weights. See "Needs from owner".
+13. `REQUIRED_COLUMNS` (`automatch_engine.py:6`) is defined but never checked.
+14. README is a short stub with no setup or run instructions.
+
+## Steps
+
+- [x] **1. Dependencies + test scaffold.** `requirements.txt`, `requirements-dev.txt`, `pytest.ini`, and characterization tests that pin current `calculate_score` behaviour (unit cases + the real inventory). No behaviour changes.
+- [ ] **2. Make data loading location-independent.** Engine loads `honda_data.xlsx` relative to its own file; fix the f-string. Test: `load_and_clean_data()` works from the repo root and adds `Year` / `Model_Name`.
+- [ ] **3. Clean data on load.** Strip whitespace in text columns, validate `REQUIRED_COLUMNS`. Test: the `"No "` Odyssey row now takes the winter penalty; missing column gives a clear error.
+- [ ] **4. One shared `recommend(df, prefs, top_n)` function** in the engine (score → filter → sort), normalising priority case. CLI uses it. Tests for ordering, empty result, case-insensitivity.
+- [ ] **5. Backend on the shared function.** `backend/main.py` importable from the repo root and from `backend/`; uses `load_and_clean_data` + `recommend`. API tests with FastAPI `TestClient` for `/inventory` and `/match` (including validation errors).
+- [ ] **6. Streamlit app robust offline.** Lottie fetch with timeout and graceful fallback; handle missing data instead of crashing; use `recommend`. Verify with Streamlit `AppTest` walking landing → quiz → gallery with no network.
+- [ ] **7. Honest score display and explanations.** Stop labelling raw points as "%"; show which selected priorities each car satisfied (shared helper used by Streamlit and returned by the API). Tests for the helper.
+- [ ] **8. Frontend tidy.** API base URL from `VITE_API_URL` (default `localhost:8000`); image fallback when the car image fails to load; replace template `frontend/README.md`. Verify: lint, build, and a Playwright run of the quiz against the real backend.
+- [ ] **9. README rewrite.** Accurate description, setup from a clean checkout, how to run each of the three interfaces and the tests, how scoring works, known limitations. Verify by following it in a fresh virtualenv.
+- [ ] **10. CI.** GitHub Actions workflow on `build`/PRs: pytest + frontend lint/build.
+- [ ] **11. PROPOSAL (needs owner approval before any code is merged): a small, genuine scikit-learn component.** Write `docs/sklearn-proposal.md` and a standalone, opt-in `experiments/` script — nothing wired into the app. Proposed design: encode each car as a feature vector (`StandardScaler` on Price/MPG/HP/Seats/Screen + one-hot/binary features), turn user preferences into an "ideal car" query vector, rank with `sklearn.neighbors.NearestNeighbors`, and report agreement with the current weighted scorer (top-3 overlap / rank correlation over a grid of preference profiles). Stated honestly: with 32 rows and no user feedback data there is nothing to *train* a learned ranker on, so this is similarity search, not a trained model.
+
+## Decisions
+
+- **Tests before fixes.** Step 1 pins current behaviour; each later bug fix updates the relevant test in the same commit so the change is visible.
+- **`backend/honda_data.xlsx` is the canonical dataset** because it is the file the code reads. `Inventory/honda_data.xlsx` is left in place untouched.
+- **`requirements.txt` uses lower bounds**, not exact pins; verified with pandas 3.1, FastAPI 0.165, Streamlit 1.68, pytest 9.2 on Python 3.13. Test-only packages live in `requirements-dev.txt`.
+- **`pytest.ini` sets `pythonpath = .`** so tests import `backend.automatch_engine` from the repo root without packaging changes.
+- **Scraper not run** (instruction: do not hit the live site). It is left as is.
+- **No scikit-learn code is added without the owner's approval**; step 11 produces a proposal and an isolated experiment only.
+- Virtualenvs, `node_modules/`, `dist/` and pytest caches are never committed (`.gitignore` extended with `.venv/` and `.pytest_cache/`).
+
+## Needs from owner
+
+1. **scikit-learn gap.** The resume says "ML Car Recommendation System (Python, scikit-learn)" but the repo contains no scikit-learn and no trained model — recommendations come from hand-written weights. Either approve the step-11 component (and describe it accurately as nearest-neighbour similarity ranking), or reword the resume line to something like "preference-based weighted-scoring recommender (Python, pandas, FastAPI, React)" until it is true.
+2. **Car images.** The backend refers to `/cars/civic-type-r.png`, `/cars/accord.png`, `/cars/crv.png`, `/cars/prologue.png`, `/cars/placeholder.png`; none are in the repo. Please add images you have the right to use to `frontend/public/cars/`, or confirm a neutral placeholder is fine.
+3. **Where the dataset came from.** `scrape_honda.py` writes `Lute_Riley_API_Data.xlsx` with columns (VIN, Engine, MSRP, …) that do not match `honda_data.xlsx` (Screen, Sound, BlindSpot, …), so the inventory file appears to be hand-assembled rather than scraper output. Please confirm, so the README can say so accurately.
+4. **Dealer branding and the scraper.** The UIs present themselves as "Lute Riley Honda" (a real dealership), and the scraper calls an undocumented dealer endpoint with a browser User-Agent. For a public portfolio repo, consider neutral branding and checking the site's terms/robots.txt. Also, the commented-out block at the top of `scrape_honda.py` contains a university email address — remove it if you do not want it public.
+5. **Marketing copy** ("AI-driven", "30+ attributes", "specific VIN", "live inventory") is not accurate. Default if no answer: step 7 tones it down to match what the code does.
+6. **License.** There is none; say which you want (MIT is the usual portfolio default).
+
+## Looks unused / duplicated (left in place, not deleted)
+
+- `Inventory/honda_data.xlsx` — same contents as `backend/honda_data.xlsx`; nothing reads it.
+- `scrape_honda.py:1-125` — an older HTML scraper, entirely commented out.
+- `REQUIRED_COLUMNS` in `backend/automatch_engine.py` — never referenced (step 3 puts it to use).
+- `Sunroof`, `Type`, `MPG` columns — not used by scoring (`MPG` is displayed only).
+- `frontend/src/App.css`, `frontend/src/assets/react.svg`, `frontend/public/vite.svg` — Vite template leftovers (to be confirmed in step 8).
+- `import json`, `import pandas` in `app.py`; `import time` + `time.sleep(1)` in the CLI.

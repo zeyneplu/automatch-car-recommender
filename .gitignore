@@ -6,3 +6,7 @@ node_modules/
 venv/
 dist/
 build/
+
+# Python tooling
+.venv/
+.pytest_cache/
