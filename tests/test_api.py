@@ -96,3 +96,11 @@ def test_match_reports_missing_data_file(client, monkeypatch, tmp_path):
     monkeypatch.setattr(main.engine, "DATA_FILE", tmp_path / "absent.xlsx")
     response = client.post("/match", json={"budget": 40000, "min_seats": 5, "priorities": []})
     assert response.status_code == 500
+
+
+def test_match_returns_rounded_scores_and_reasons(client):
+    response = client.post("/match", json={"budget": 50000, "min_seats": 7, "priorities": ["winter"]})
+    third = response.json()[2]
+    assert third["Model"] == "2026 Odyssey EX-L"
+    assert third["Match_Score"] == 19.4          # was 19.409999999999997
+    assert third["Reasons"] == ["$7,205 under budget", "Heated seats", "Remote start"]

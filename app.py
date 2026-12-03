@@ -58,6 +58,9 @@ st.markdown("""
         letter-spacing: 1px;
         transition: all 0.3s ease;
     }
+    .stButton > button p {
+        color: white !important; /* the global p rule below would make it dark grey */
+    }
     .stButton > button:hover {
         background-color: #990000 !important;
         box-shadow: 0 4px 10px rgba(0,0,0,0.2);
@@ -124,7 +127,7 @@ if st.session_state.current_phase == 'landing':
     with c1:
         st.markdown("<div style='padding-top: 20px;'>", unsafe_allow_html=True)
         st.markdown("<h1 style='font-size: 4em; line-height: 1.1;'>The Intelligent Way to Buy a Honda.</h1>", unsafe_allow_html=True)
-        st.markdown("<p style='margin-top: 20px; font-size: 1.2rem; line-height: 1.6;'>Stop scrolling through spreadsheets. Our AI-driven configurator analyzes 30+ vehicle attributes to match you with the specific VIN that fits your budget and lifestyle.</p>", unsafe_allow_html=True)
+        st.markdown("<p style='margin-top: 20px; font-size: 1.2rem; line-height: 1.6;'>Stop scrolling through spreadsheets. Tell us your budget, seating needs and priorities, and the configurator scores every trim in the inventory to find your best matches.</p>", unsafe_allow_html=True)
         
         st.markdown("<br>", unsafe_allow_html=True)
         # PROFESSIONAL BUTTON
@@ -254,7 +257,7 @@ elif st.session_state.current_phase == 'gallery':
     
     st.markdown("<br>", unsafe_allow_html=True)
     st.markdown("## Top Recommendations")
-    st.markdown("Based on algorithmic scoring of your profile against live inventory.")
+    st.markdown("Ranked by a weighted score of your budget, seating and priorities across the trims in the inventory file. Higher points = better match.")
     st.markdown("---")
     
     df = engine.load_and_clean_data()
@@ -273,24 +276,19 @@ elif st.session_state.current_phase == 'gallery':
                 # Dynamic Border Color for Ranking
                 border_color = "#CC0000" if i==0 else "#e0e0e0"
                 
+                # Why it matched (shared with the API via engine.explain)
+                reasons = "".join(f"<li>✅ {reason}</li>" for reason in car['Reasons'])
+
+                # one markdown call, so the reasons sit inside the card
                 st.markdown(f"""
                 <div class="inventory-card" style="border-top: 4px solid {border_color};">
                     <div style="display:flex; justify-content:space-between; margin-bottom:10px;">
                         <span style="font-weight:bold; color:#888;">RANK #{i+1}</span>
-                        <span style="font-weight:bold; color:#CC0000;">{int(car['Match_Score'])}% MATCH</span>
+                        <span style="font-weight:bold; color:#CC0000;">{car['Match_Score']:g} pts</span>
                     </div>
                     <h3 style="margin:0;">{car['Model_Name']}</h3>
                     <p style="color:#666; font-size:0.9rem;">{car['Trim']}</p>
                     <h2 style="margin:10px 0;">${car['Price']:,}</h2>
                     <hr style="margin: 15px 0; border: 0; border-top: 1px solid #eee;">
-                """, unsafe_allow_html=True)
-                
-                # Logic Explanations
-                if 'safety' in prefs['priorities'] and str(car['BlindSpot']) == 'Yes': 
-                    st.markdown("✅ **Safety Suite:** Blind Spot Info")
-                if 'tech' in prefs['priorities'] and car['Screen'] >= 9: 
-                    st.markdown("✅ **Tech Package:** 9\"+ Display")
-                if 'speed' in prefs['priorities'] and car['HP'] > 250:
-                    st.markdown("✅ **Performance:** V6 Engine")
-                    
-                st.markdown("</div>", unsafe_allow_html=True)
+                    <ul style="list-style:none; padding:0; margin:0;">{reasons}</ul>
+                </div>""", unsafe_allow_html=True)

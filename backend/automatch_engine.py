@@ -141,18 +141,59 @@ def calculate_score(row, user_prefs):
     return score
 
 
-def recommend(df, user_prefs, top_n=3):
-    #score every car, drop the disqualified ones, best first
+def normalise_prefs(user_prefs):
     #priority tags are matched case-insensitively ("Safety" == "safety")
     prefs = dict(user_prefs)
     prefs['priorities'] = [str(p).strip().lower() for p in user_prefs.get('priorities', [])]
+    return prefs
+
+
+def explain(row, user_prefs):
+    #plain-language reasons for a car's score: the budget, then each feature
+    #that earned points under one of the selected priorities
+    prefs = normalise_prefs(user_prefs)
+    priorities = prefs['priorities']
+
+    gap = row['Price'] - prefs['budget']
+    if gap < 0:
+        reasons = [f"${-gap:,.0f} under budget"]
+    elif gap == 0:
+        reasons = ["Right at your budget"]
+    else:
+        reasons = [f"${gap:,.0f} over budget (within the 10% allowance)"]
+
+    if 'safety' in priorities:
+        if str(row['BlindSpot']) == 'Yes': reasons.append("Blind-spot monitoring")
+        if str(row['ParkingSensors']) == 'Yes': reasons.append("Parking sensors")
+    if 'winter' in priorities:
+        if str(row['HeatedSeats']) == 'Yes': reasons.append("Heated seats")
+        if str(row['AWD']) == 'Yes': reasons.append("All-wheel drive")
+        if str(row['RemoteStart']) == 'Yes': reasons.append("Remote start")
+    if 'tech' in priorities:
+        if row['Screen'] >= 9: reasons.append(f'{row["Screen"]:g}" touchscreen')
+        if str(row['AppleCP']) == 'Wireless': reasons.append("Wireless Apple CarPlay")
+    if 'music' in priorities:
+        if 'Bose' in str(row['Sound']): reasons.append("Bose premium audio")
+        if str(row['Material']) == 'Leather': reasons.append("Leather seats")
+    if 'speed' in priorities:
+        if row['HP'] > 250: reasons.append(f"{row['HP']} hp")
+    return reasons
+
+
+def recommend(df, user_prefs, top_n=3):
+    #score every car, drop the disqualified ones, best first
+    prefs = normalise_prefs(user_prefs)
 
     scored = df.copy()
     scored['Match_Score'] = scored.apply(lambda row: calculate_score(row, prefs), axis=1)
     scored = scored[scored['Match_Score'] > -100]
     #stable sort so equal scores keep inventory order
-    scored = scored.sort_values(by='Match_Score', ascending=False, kind='stable')
-    return scored.head(top_n)
+    scored = scored.sort_values(by='Match_Score', ascending=False, kind='stable').head(top_n)
+
+    #presentation: scores to one decimal (after sorting), plus the reasons
+    scored['Match_Score'] = scored['Match_Score'].round(1)
+    scored['Reasons'] = [explain(row, prefs) for _, row in scored.iterrows()]
+    return scored
 
 
 def run_engine():

@@ -79,3 +79,37 @@ def test_missing_data_file_shows_error_instead_of_crashing(download_calls, monke
     at.button[0].click().run()
     assert not at.exception
     assert any("inventory" in e.value.lower() for e in at.error)
+
+
+def result_cards(at):
+    return [m.value for m in at.markdown if "RANK #" in m.value]
+
+
+def test_gallery_shows_points_not_percent(download_calls):
+    at = start(download_calls)
+    at.button[0].click().run()
+    at.button[-1].click().run()          # defaults: $40k, 5 seats, safety
+    cards = result_cards(at)
+    assert not any("%" in card for card in cards)
+    assert "65 pts" in cards[0]          # HR-V EX-L: $10,350 under (+20), blind spot (+30), sensors (+15)
+
+
+def test_gallery_reasons_are_inside_each_card(download_calls):
+    at = start(download_calls)
+    at.button[0].click().run()
+    at.button[-1].click().run()
+    first = result_cards(at)[0]
+    assert "Blind-spot monitoring" in first
+    assert "Parking sensors" in first
+    assert first.rstrip().endswith("</div>")
+
+
+def test_app_does_not_claim_ai_or_live_inventory(download_calls):
+    at = start(download_calls)
+    landing = " ".join(m.value for m in at.markdown)
+    at.button[0].click().run()
+    at.button[-1].click().run()
+    gallery = " ".join(m.value for m in at.markdown)
+    for text in (landing, gallery):
+        for claim in ("AI-driven", "30+", "specific VIN", "live inventory"):
+            assert claim not in text

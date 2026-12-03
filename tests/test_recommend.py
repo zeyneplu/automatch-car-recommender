@@ -97,3 +97,16 @@ def test_cli_prints_top_three_for_typed_answers(monkeypatch, capsys):
     assert " #2: 2025 Honda Accord Hybrid Sport-L" in out
     assert " #3: 2025 Honda Accord Hybrid EX-L" in out
     assert "Score: 95" in out
+
+
+# --- presentation fields --------------------------------------------------------
+
+def test_scores_are_rounded_to_one_decimal():
+    # $9,705 under a $40,000 budget -> 19.41 points
+    lot = cars({"Model": "A", "Price": 30295})
+    assert list(recommend(lot, prefs())["Match_Score"]) == [19.4]
+
+
+def test_each_recommendation_carries_its_reasons():
+    lot = cars({"Model": "A", "Price": 38000, "BlindSpot": "Yes"})
+    assert list(recommend(lot, prefs(["safety"]))["Reasons"]) == [["$2,000 under budget", "Blind-spot monitoring"]]
