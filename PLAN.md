@@ -39,7 +39,7 @@ Bugs and gaps (file:line refer to the code before any fixes):
 15. *(fixed in step 7)* In the Streamlit gallery the "why" lines ("Safety Suite: Blind Spot Info") render below each card, not inside it, because Streamlit puts each `st.markdown` call in its own block, so the card's opening `<div>` and closing `</div>` never wrap them. The "← Modify Search" button text is dark on the red button and nearly unreadable.
 16. *(found and fixed in step 8)* **React quiz reset itself.** Choosing a seat option or moving the budget slider sent the quiz back to step 1, because `QuizPage` is declared inside `App` and kept `step` in its own state, so every preference change remounted it. After a search, "Refine Parameters" showed the loading spinner forever (and so did a failed API call), because `loading` was only cleared when a stale `inventory.length` was 0.
 17. *(found in step 8, not fixed)* If the backend answers with an HTTP error (e.g. 500), the React app stores the error body as the result list and the results page breaks; it needs a `res.ok` check with its own test.
-14. README is a short stub with no setup or run instructions.
+14. *(fixed in step 9)* README is a short stub with no setup or run instructions.
 
 ## Steps
 
@@ -53,7 +53,7 @@ Bugs and gaps (file:line refer to the code before any fixes):
 - [x] **6. Streamlit app robust offline.** Lottie fetch with timeout and graceful fallback; handle missing data instead of crashing; use `recommend`. Verify with Streamlit `AppTest` walking landing → quiz → gallery with no network.
 - [x] **7. Honest score display and explanations.** Stop labelling raw points as "%"; show which selected priorities each car satisfied (shared helper used by Streamlit and returned by the API). Tests for the helper.
 - [x] **8. Frontend tidy.** API base URL from `VITE_API_URL` (default `localhost:8000`); image fallback when the car image fails to load; replace template `frontend/README.md`; remove the React UI's unsupported claims ("MATCH ACCURACY 99.8%", "QUANTUM MATCHING") and show the API's `Reasons`. Verify: lint, build, and a Playwright run of the quiz against the real backend.
-- [ ] **9. README rewrite.** Accurate description, setup from a clean checkout, how to run each of the three interfaces and the tests, how scoring works, known limitations. Verify by following it in a fresh virtualenv.
+- [x] **9. README rewrite.** Accurate description, setup from a clean checkout, how to run each of the three interfaces and the tests, how scoring works, known limitations. Verify by following it in a fresh virtualenv.
 - [ ] **10. CI.** GitHub Actions workflow on `build`/PRs: pytest + frontend lint/build.
 - [ ] **11. PROPOSAL (needs owner approval before any code is merged): a small, genuine scikit-learn component.** Write `docs/sklearn-proposal.md` and a standalone, opt-in `experiments/` script — nothing wired into the app. Proposed design: encode each car as a feature vector (`StandardScaler` on Price/MPG/HP/Seats/Screen + one-hot/binary features), turn user preferences into an "ideal car" query vector, rank with `sklearn.neighbors.NearestNeighbors`, and report agreement with the current weighted scorer (top-3 overlap / rank correlation over a grid of preference profiles). Stated honestly: with 32 rows and no user feedback data there is nothing to *train* a learned ranker on, so this is similarity search, not a trained model.
 
@@ -89,6 +89,7 @@ Bugs and gaps (file:line refer to the code before any fixes):
   - line 180 (loading screen title): `QUANTUM MATCHING` → now `FINDING MATCHES`
   - line 181 (loading screen subtitle): `Cross-referencing global inventory...` → now `Scoring every trim against your preferences...`
 - **React wording left as is (style, not a factual claim):** "SYSTEM MATCHES.", "Full Telemetry", "Acquire Target", "Return to Matrix", "Classified Specs", "Constriction Threshold Reached". Two possible slips for the owner to check: the #1 badge says "OPTIONAL MATCH" (probably meant "OPTIMAL MATCH"), and "UNITS FOUND" shows 3 because the API returns the top 3, not every match.
+- **README (step 9)** describes only what runs today and says nothing about ML or scikit-learn (see Needs from owner 1). Every command in it was run as written in a fresh clone (Python 3.13 venv, Node 22): setup, CLI, Streamlit on :8501, uvicorn on :8000 (`/inventory`, `/match`, 422, `/docs`), pytest 78 passed, and frontend `npm ci`/lint/`npm test`/build/dev plus e2e 6/6 on the default ports. The scraper is described from its code; it was not run.
 - **Test gate skips rather than blocks when pytest is not installed** (prints a warning, exits 0), so a fresh container without dependencies is not trapped. It prefers `.venv/bin/python`, runs `pytest -q -x` under a 100 s limit (hook timeout 120 s). It gates the Python tests only; the frontend build is left to CI (step 10).
 - Virtualenvs, `node_modules/`, `dist/` and pytest caches are never committed (`.gitignore` extended with `.venv/` and `.pytest_cache/`).
 
